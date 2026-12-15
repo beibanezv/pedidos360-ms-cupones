@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,7 +39,8 @@ class CuponConsumerTest {
 
     @BeforeEach
     void setup() {
-        consumer = new CuponConsumer(repository);
+        consumer = new CuponConsumer(repository, TransactionOperations.withoutTransaction());
+        lenient().when(repository.registrarOrden(any())).thenReturn(1);
     }
 
     private OrdenRegistradaEvent eventoConCupon(String codigoCupon) {
@@ -51,7 +54,7 @@ class CuponConsumerTest {
 
     @Test
     void ordenConCuponValido_registraCanje_yAck() throws Exception {
-        when(repository.findByCodigo("BIENVENIDA10"))
+        when(repository.findParaCanjeByCodigo("BIENVENIDA10"))
                 .thenReturn(Optional.of(new Cupon("BIENVENIDA10", 10, 5, null)));
 
         consumer.onOrdenRegistrada(eventoConCupon("bienvenida10"), channel, 1L, mensajeSinMuertes());
@@ -60,6 +63,22 @@ class CuponConsumerTest {
         verify(repository).save(captor.capture());
         assertThat(captor.getValue().getUsosActuales()).isEqualTo(1);
         verify(channel).basicAck(1L, false);
+    }
+
+    @Test
+    void redeliveryConfirmaSinContarElCuponDosVeces() throws Exception {
+        var evento = eventoConCupon("BIENVENIDA10");
+        var cupon = new Cupon("BIENVENIDA10", 10, 1, null);
+        when(repository.registrarOrden(evento.ordenId())).thenReturn(1, 0);
+        when(repository.findParaCanjeByCodigo("BIENVENIDA10")).thenReturn(Optional.of(cupon));
+
+        consumer.onOrdenRegistrada(evento, channel, 8L, mensajeSinMuertes());
+        consumer.onOrdenRegistrada(evento, channel, 9L, mensajeSinMuertes());
+
+        assertThat(cupon.getUsosActuales()).isEqualTo(1);
+        verify(repository).save(cupon);
+        verify(channel).basicAck(8L, false);
+        verify(channel).basicAck(9L, false);
     }
 
     @Test
@@ -72,7 +91,7 @@ class CuponConsumerTest {
 
     @Test
     void cuponInexistente_aDlq() throws Exception {
-        when(repository.findByCodigo("FALSO")).thenReturn(Optional.empty());
+        when(repository.findParaCanjeByCodigo("FALSO")).thenReturn(Optional.empty());
 
         consumer.onOrdenRegistrada(eventoConCupon("FALSO"), channel, 3L, mensajeSinMuertes());
 
@@ -84,7 +103,7 @@ class CuponConsumerTest {
     void cuponAgotado_aDlq() throws Exception {
         Cupon c = new Cupon("BIENVENIDA10", 10, 1, null);
         c.registrarCanje();
-        when(repository.findByCodigo("BIENVENIDA10")).thenReturn(Optional.of(c));
+        when(repository.findParaCanjeByCodigo("BIENVENIDA10")).thenReturn(Optional.of(c));
 
         consumer.onOrdenRegistrada(eventoConCupon("BIENVENIDA10"), channel, 4L, mensajeSinMuertes());
 
@@ -95,7 +114,7 @@ class CuponConsumerTest {
     @Test
     void cuponVencido_aDlq() throws Exception {
         Cupon c = new Cupon("TARDE", 10, 5, Instant.now().minusSeconds(60));
-        when(repository.findByCodigo("TARDE")).thenReturn(Optional.of(c));
+        when(repository.findParaCanjeByCodigo("TARDE")).thenReturn(Optional.of(c));
 
         consumer.onOrdenRegistrada(eventoConCupon("TARDE"), channel, 5L, mensajeSinMuertes());
 
@@ -105,7 +124,7 @@ class CuponConsumerTest {
 
     @Test
     void falloTransitorio_reencola() throws Exception {
-        when(repository.findByCodigo("BIENVENIDA10"))
+        when(repository.findParaCanjeByCodigo("BIENVENIDA10"))
                 .thenThrow(new RuntimeException("BD caída"));
 
         consumer.onOrdenRegistrada(eventoConCupon("BIENVENIDA10"), channel, 6L, mensajeSinMuertes());
@@ -115,7 +134,7 @@ class CuponConsumerTest {
 
     @Test
     void falloTransitorioAgotado_aDlq() throws Exception {
-        when(repository.findByCodigo("BIENVENIDA10"))
+        when(repository.findParaCanjeByCodigo("BIENVENIDA10"))
                 .thenThrow(new RuntimeException("BD caída"));
 
         MessageProperties props = new MessageProperties();
