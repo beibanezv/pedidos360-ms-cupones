@@ -105,6 +105,14 @@ public class RabbitMQConfig {
     ids.put("com.pedidos360.productos.messaging.OrdenRegistradaEvent", OrdenRegistradaEvent.class);
     ids.put("com.pedidos360.notificaciones.messaging.OrdenRegistradaEvent", OrdenRegistradaEvent.class);
     ids.put("OrdenRegistradaEvent", OrdenRegistradaEvent.class);
+    // Eventos de stock que tambien llegan a la cola de cupones: se leen como
+    // JSON crudo en CuponConsumer (no se deserializa a una clase local).
+    ids.put("com.pedidos360.orders.messaging.StockLiberadoEvent", Object.class);
+    ids.put("com.pedidos360.productos.messaging.StockLiberadoEvent", Object.class);
+    ids.put("com.pedidos360.orders.messaging.StockRechazadoEvent", Object.class);
+    ids.put("com.pedidos360.productos.messaging.StockRechazadoEvent", Object.class);
+    ids.put("StockLiberadoEvent", Object.class);
+    ids.put("StockRechazadoEvent", Object.class);
 
     DefaultJackson2JavaTypeMapper mapper = new DefaultJackson2JavaTypeMapper() {
       @Override
