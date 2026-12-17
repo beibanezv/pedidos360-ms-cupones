@@ -36,6 +36,12 @@ public class RabbitMQConfig {
   public static final String CUPONES_QUEUE = "p360.cupones.queue";
   public static final String ORDEN_REGISTRADA_ROUTING_KEY = "orden.registrada";
 
+  // Liberacion de reserva (una sola vez, ver CuponReservaService.liberar):
+  // stock.liberado solo libera con motivo CANCELADA/EXPIRADA; stock.rechazado
+  // siempre. pago.rechazado NO se enlaza: es reintentable y mantiene la reserva.
+  public static final String STOCK_LIBERADO_ROUTING_KEY = "stock.liberado";
+  public static final String STOCK_RECHAZADO_ROUTING_KEY = "stock.rechazado";
+
   // Límite de reintentos de errores transitorios (ver CuponConsumer).
   public static final int MAX_REINTENTOS = 3;
 
@@ -62,6 +68,18 @@ public class RabbitMQConfig {
   Binding cuponesBinding(Queue cuponesQueue, TopicExchange eventosExchange) {
     return new Binding(CUPONES_QUEUE, Binding.DestinationType.QUEUE,
         EVENTOS_EXCHANGE, ORDEN_REGISTRADA_ROUTING_KEY, null);
+  }
+
+  @Bean
+  Binding cuponesStockLiberadoBinding(Queue cuponesQueue, TopicExchange eventosExchange) {
+    return new Binding(CUPONES_QUEUE, Binding.DestinationType.QUEUE,
+        EVENTOS_EXCHANGE, STOCK_LIBERADO_ROUTING_KEY, null);
+  }
+
+  @Bean
+  Binding cuponesStockRechazadoBinding(Queue cuponesQueue, TopicExchange eventosExchange) {
+    return new Binding(CUPONES_QUEUE, Binding.DestinationType.QUEUE,
+        EVENTOS_EXCHANGE, STOCK_RECHAZADO_ROUTING_KEY, null);
   }
 
   @Bean

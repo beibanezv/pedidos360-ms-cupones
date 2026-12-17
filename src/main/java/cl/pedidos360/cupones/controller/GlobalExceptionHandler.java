@@ -29,7 +29,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> estado(ResponseStatusException ex) {
         // 404 y 409 llegan aquí; se responde el código real de la excepción.
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("error", ex.getStatusCode().value() == 409 ? "conflicto" : "no_encontrado");
+        int estado = ex.getStatusCode().value();
+        r.put("error", estado == 409 ? "conflicto" : estado == 401 ? "no_autorizado" : "no_encontrado");
         r.put("mensaje", ex.getReason());
         return ResponseEntity.status(ex.getStatusCode()).body(r);
     }
