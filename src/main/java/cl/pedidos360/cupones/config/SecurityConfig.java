@@ -65,6 +65,9 @@ public class SecurityConfig {
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
+            // Interno: sin JWT; ReservaInternaController exige X-P360-Cupon-Internal
+            // (tiempo constante, fallo cerrado). El gateway no debe publicar esta ruta.
+            .requestMatchers("/cupones/interno/**").permitAll()
             .requestMatchers(HttpMethod.POST, "/cupones").hasRole("Admin")
             .requestMatchers(HttpMethod.GET, "/cupones/**").hasAnyRole("Cliente", "Admin")
             .anyRequest().authenticated())
@@ -101,7 +104,7 @@ public class SecurityConfig {
   public CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration config = new CorsConfiguration();
     config.setAllowedOrigins(List.of(allowedOrigins.split(",")));
-    config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+    config.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);

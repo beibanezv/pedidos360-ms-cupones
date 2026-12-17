@@ -36,6 +36,12 @@ public class RabbitMQConfig {
   public static final String CUPONES_QUEUE = "p360.cupones.queue";
   public static final String ORDEN_REGISTRADA_ROUTING_KEY = "orden.registrada";
 
+  // Liberacion de reserva (una sola vez, ver CuponReservaService.liberar):
+  // stock.liberado solo libera con motivo CANCELADA/EXPIRADA; stock.rechazado
+  // siempre. pago.rechazado NO se enlaza: es reintentable y mantiene la reserva.
+  public static final String STOCK_LIBERADO_ROUTING_KEY = "stock.liberado";
+  public static final String STOCK_RECHAZADO_ROUTING_KEY = "stock.rechazado";
+
   // Límite de reintentos de errores transitorios (ver CuponConsumer).
   public static final int MAX_REINTENTOS = 3;
 
@@ -65,6 +71,18 @@ public class RabbitMQConfig {
   }
 
   @Bean
+  Binding cuponesStockLiberadoBinding(Queue cuponesQueue, TopicExchange eventosExchange) {
+    return new Binding(CUPONES_QUEUE, Binding.DestinationType.QUEUE,
+        EVENTOS_EXCHANGE, STOCK_LIBERADO_ROUTING_KEY, null);
+  }
+
+  @Bean
+  Binding cuponesStockRechazadoBinding(Queue cuponesQueue, TopicExchange eventosExchange) {
+    return new Binding(CUPONES_QUEUE, Binding.DestinationType.QUEUE,
+        EVENTOS_EXCHANGE, STOCK_RECHAZADO_ROUTING_KEY, null);
+  }
+
+  @Bean
   DirectExchange deadLetterExchange() {
     return new DirectExchange(DLX_EXCHANGE, true, false);
   }
@@ -87,6 +105,14 @@ public class RabbitMQConfig {
     ids.put("com.pedidos360.productos.messaging.OrdenRegistradaEvent", OrdenRegistradaEvent.class);
     ids.put("com.pedidos360.notificaciones.messaging.OrdenRegistradaEvent", OrdenRegistradaEvent.class);
     ids.put("OrdenRegistradaEvent", OrdenRegistradaEvent.class);
+    // Eventos de stock que tambien llegan a la cola de cupones: se leen como
+    // JSON crudo en CuponConsumer (no se deserializa a una clase local).
+    ids.put("com.pedidos360.orders.messaging.StockLiberadoEvent", Object.class);
+    ids.put("com.pedidos360.productos.messaging.StockLiberadoEvent", Object.class);
+    ids.put("com.pedidos360.orders.messaging.StockRechazadoEvent", Object.class);
+    ids.put("com.pedidos360.productos.messaging.StockRechazadoEvent", Object.class);
+    ids.put("StockLiberadoEvent", Object.class);
+    ids.put("StockRechazadoEvent", Object.class);
 
     DefaultJackson2JavaTypeMapper mapper = new DefaultJackson2JavaTypeMapper() {
       @Override

@@ -66,6 +66,13 @@ public class Cupon {
         this.usosActuales++;
     }
 
+    /** Devuelve UN uso (liberacion de reserva). Nunca bajo cero. */
+    public void liberarUso() {
+        if (this.usosActuales > 0) {
+            this.usosActuales--;
+        }
+    }
+
     public void desactivar() {
         this.activo = false;
     }

@@ -55,6 +55,32 @@ class RabbitMQConfigDtoTest {
         .isEqualTo(evento);
   }
 
+  @Test
+  void stockLiberadoAjenoSeConvierteSinFallar() {
+    MessageProperties props = new MessageProperties();
+    props.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+    props.setHeader(TYPE_ID, "StockLiberadoEvent");
+    byte[] cuerpo = "{\"ordenId\":\"11111111-1111-1111-1111-111111111111\",\"motivo\":\"CANCELADA\"}"
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    Object resultado = converter.fromMessage(new Message(cuerpo, props));
+
+    assertThat(resultado).isInstanceOf(java.util.Map.class);
+  }
+
+  @Test
+  void stockRechazadoAjenoSeConvierteSinFallar() {
+    MessageProperties props = new MessageProperties();
+    props.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+    props.setHeader(TYPE_ID, "StockRechazadoEvent");
+    byte[] cuerpo = "{\"ordenId\":\"11111111-1111-1111-1111-111111111111\"}"
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    Object resultado = converter.fromMessage(new Message(cuerpo, props));
+
+    assertThat(resultado).isInstanceOf(java.util.Map.class);
+  }
+
   private static OrdenRegistradaEvent evento() {
     return new OrdenRegistradaEvent(
         UUID.fromString("11111111-1111-1111-1111-111111111111"),
